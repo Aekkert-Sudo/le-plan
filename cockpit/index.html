@@ -1,0 +1,836 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Büro-Cockpit</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#0d1420">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cockpit">
+<style>
+:root{
+  --bg:#0b111b; --bg2:#0f1724; --card:#131d2d; --card2:#18243a; --line:#22324c;
+  --text:#e6edf7; --muted:#8fa1bb; --accent:#38bdf8; --accent2:#22d3ee; --ok:#34d399; --warn:#fbbf24; --bad:#f87171;
+  --r:16px; --shadow:0 10px 30px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#eef2f7; --bg2:#e6ebf2; --card:#ffffff; --card2:#f4f7fb; --line:#d6deea;
+  --text:#132033; --muted:#5b6b82; --accent:#0284c7; --accent2:#0891b2; --ok:#059669; --warn:#b45309; --bad:#dc2626;
+  --shadow:0 8px 24px rgba(20,40,80,.08);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{min-height:100vh;background:radial-gradient(1200px 600px at 80% -10%,rgba(56,189,248,.10),transparent 60%),var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.hidden{display:none!important}
+
+/* top bar */
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.3px;white-space:nowrap}
+.brand .dot{width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent)}
+.tabs{display:flex;gap:4px;margin-left:auto;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:3px}
+.tabs button{border:0;background:none;padding:7px 12px;border-radius:9px;color:var(--muted);font-weight:600;font-size:14px}
+.tabs button.on{background:var(--card2);color:var(--text)}
+.sync{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
+.sync.on i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.sync.err i{background:var(--bad)}
+
+main{padding:16px;max-width:1600px;margin:0 auto}
+.card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow);min-width:0}
+.card h2{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.card h2 .n{margin-left:auto;background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:12px;color:var(--text)}
+
+/* dashboard grid */
+.grid{display:grid;gap:16px;grid-template-columns:repeat(12,1fr)}
+.span3{grid-column:span 3}.span4{grid-column:span 4}.span5{grid-column:span 5}.span6{grid-column:span 6}.span7{grid-column:span 7}.span8{grid-column:span 8}.span12{grid-column:span 12}
+@media (max-width:1100px){.span3,.span4,.span5{grid-column:span 6}.span7,.span8{grid-column:span 12}}
+@media (max-width:760px){.grid>*{grid-column:span 12!important}}
+
+.hero{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap}
+.clock{font-size:clamp(56px,8vw,112px);font-weight:200;line-height:1;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+.clock small{font-size:.35em;color:var(--muted);letter-spacing:0;margin-left:4px}
+.hello{flex:1;min-width:240px}
+.hello .d{color:var(--muted);font-size:18px}
+.hello .g{font-size:26px;font-weight:600;margin-top:4px}
+.hello .s{color:var(--muted);margin-top:6px}
+.heroBtns{display:flex;gap:8px;flex-wrap:wrap}
+
+/* list items */
+ul.items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.items li{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;background:var(--bg2);border:1px solid transparent}
+ul.items li.due{border-color:var(--warn)}
+ul.items li.over{border-color:var(--bad)}
+ul.items li .t{flex:1;min-width:0;overflow-wrap:anywhere}
+ul.items li .w{font-size:12px;color:var(--muted)}
+ul.items li .tag{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+ul.items li.done .t{text-decoration:line-through;color:var(--muted)}
+.chk{width:24px;height:24px;flex:none;border-radius:8px;border:2px solid var(--line);background:none;display:grid;place-items:center;padding:0}
+.chk:hover{border-color:var(--accent)}
+li.done .chk{background:var(--ok);border-color:var(--ok)}
+li.done .chk::after{content:"✓";color:#05261a;font-weight:800;font-size:14px}
+.x{border:0;background:none;color:var(--muted);font-size:18px;padding:2px 6px;border-radius:8px;opacity:.6}
+.x:hover{opacity:1;color:var(--bad)}
+.ics{border:0;background:none;color:var(--muted);font-size:14px;padding:2px 4px;opacity:.7}
+.empty{color:var(--muted);font-size:14px;padding:8px 2px}
+
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.week .day{background:var(--bg2);border-radius:12px;padding:8px;min-height:110px;border:1px solid transparent}
+.week .day.today{border-color:var(--accent)}
+.week .day b{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.week .ev{font-size:12px;padding:3px 6px;border-radius:7px;background:var(--card2);margin-bottom:4px;border-left:3px solid var(--accent);overflow-wrap:anywhere}
+.week .ev.r{border-left-color:var(--warn)}
+.week .ev.k{border-left-color:var(--ok)}
+@media (max-width:760px){.week{grid-template-columns:1fr}.week .day{min-height:0}}
+
+.wx{display:flex;align-items:center;gap:16px}
+.wx .big{font-size:44px}
+.wx .tmp{font-size:34px;font-weight:300}
+.wx .days{display:flex;gap:10px;margin-top:10px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+
+/* command bar */
+.cmd{display:flex;gap:8px;align-items:stretch}
+.cmd input{flex:1;min-width:0;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:17px;outline:none}
+.cmd input:focus{border-color:var(--accent)}
+.btn{border:1px solid var(--line);background:var(--card2);border-radius:12px;padding:10px 14px;font-weight:600;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#04202e}
+.btn.small{padding:6px 10px;font-size:14px;border-radius:10px}
+.mic{width:52px;border-radius:12px;border:1px solid var(--line);background:var(--card2);display:grid;place-items:center;font-size:22px;padding:0}
+.mic.rec{background:var(--bad);border-color:var(--bad);animation:pulse 1.2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(248,113,113,.6)}70%{box-shadow:0 0 0 16px rgba(248,113,113,0)}100%{box-shadow:0 0 0 0 rgba(248,113,113,0)}}
+.hint{font-size:13px;color:var(--muted);margin-top:8px}
+
+/* preview / edit form */
+.pv{margin-top:12px;padding:12px;border-radius:14px;border:1px dashed var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.pv .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.pv label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px;flex:1;min-width:140px}
+.pv input,.pv select{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%}
+.pv .chkl{flex-direction:row;align-items:center;gap:6px;flex:none;min-width:0;align-self:flex-end;padding-bottom:10px}
+.pv .chkl input{width:auto}
+
+/* phone view */
+.phone{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.bigmic{width:132px;height:132px;border-radius:50%;margin:8px auto 2px;border:0;background:radial-gradient(circle at 35% 30%,var(--accent2),var(--accent));color:#04202e;font-size:52px;display:grid;place-items:center;box-shadow:0 0 0 8px color-mix(in srgb,var(--accent) 18%,transparent),var(--shadow)}
+.bigmic.rec{background:var(--bad);animation:pulse 1.2s infinite}
+.center{text-align:center}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.chip{border:1px solid var(--line);background:var(--card2);border-radius:999px;padding:7px 13px;font-size:14px}
+.chip:hover{border-color:var(--accent)}
+textarea.say{width:100%;min-height:72px;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:17px;resize:vertical;outline:none}
+textarea.say:focus{border-color:var(--accent)}
+.sent li .st{font-size:12px;color:var(--muted);white-space:nowrap}
+
+/* settings */
+.set{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.set .f{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.set .f>span{font-size:13px;color:var(--muted)}
+.set input[type=text],.set input[type=time],.set input[type=url],.set select{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+.set .tg{display:flex;align-items:center;gap:10px;padding:6px 0}
+.set .tg input{width:20px;height:20px}
+.code{font:600 22px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:2px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center;overflow-wrap:anywhere}
+#qr{display:flex;justify-content:center;padding:10px;background:#fff;border-radius:12px;width:max-content;margin:10px auto}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.mod{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg2)}
+.mod b{display:block}
+.mod small{color:var(--muted)}
+.mod.soon{opacity:.6}
+p.muted{color:var(--muted);margin:.4em 0}
+hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+
+/* alarm overlay */
+.alarm{position:fixed;inset:0;z-index:100;background:rgba(3,8,16,.78);backdrop-filter:blur(6px);display:grid;place-items:center;padding:16px}
+.alarm .box{max-width:560px;width:100%;background:var(--card);border:2px solid var(--warn);border-radius:22px;padding:24px;box-shadow:0 0 60px rgba(251,191,36,.25)}
+.alarm .k{color:var(--warn);font-weight:700;text-transform:uppercase;letter-spacing:1.5px;font-size:13px}
+.alarm .m{font-size:28px;font-weight:600;margin:8px 0 18px;overflow-wrap:anywhere}
+.alarm .b{display:flex;gap:8px;flex-wrap:wrap}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:120;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 16px;box-shadow:var(--shadow);max-width:calc(100vw - 32px)}
+
+@media (max-width:760px){
+  header{padding-left:12px;padding-right:12px;gap:8px}
+  .brand span.nm{display:none}
+  .sync span{display:none}
+  .tabs button{padding:7px 9px}
+  main{padding:12px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><i class="dot"></i><span class="nm" id="brandName">Büro-Cockpit</span></div>
+  <div class="sync" id="syncState" title="Verbindung zwischen Handy und PC"><i></i><span>nicht gekoppelt</span></div>
+  <nav class="tabs" role="tablist">
+    <button data-view="dash">Dashboard</button>
+    <button data-view="phone">Handy</button>
+    <button data-view="set" aria-label="Einstellungen">⚙︎</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ============ DASHBOARD ============ -->
+  <section id="v-dash" class="hidden">
+    <div class="grid" id="dashGrid">
+      <div class="card span12" data-mod="begruessung">
+        <div class="hero">
+          <div class="clock" id="clock">--:--</div>
+          <div class="hello">
+            <div class="d" id="dateLine"></div>
+            <div class="g" id="greet"></div>
+            <div class="s" id="summary"></div>
+          </div>
+          <div class="heroBtns">
+            <button class="btn" id="btnBrief">🔊 Tagesüberblick</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card span12">
+        <div class="cmd">
+          <input id="dashInput" placeholder="z. B. „Erinnere mich morgen um 9 an Müller anrufen“" autocomplete="off">
+          <button class="mic" id="dashMic" title="Sprechen">🎙️</button>
+          <button class="btn pri" id="dashGo">Los</button>
+        </div>
+        <div id="dashPv"></div>
+      </div>
+
+      <div class="card span4" data-mod="heute"><h2>Heute <span class="n" id="nToday">0</span></h2><ul class="items" id="lToday"></ul></div>
+      <div class="card span4" data-mod="erinnerungen"><h2>Erinnerungen <span class="n" id="nRem">0</span></h2><ul class="items" id="lRem"></ul></div>
+      <div class="card span4" data-mod="aufgaben"><h2>Aufgaben <span class="n" id="nTask">0</span></h2><ul class="items" id="lTask"></ul></div>
+      <div class="card span8" data-mod="woche"><h2>Diese Woche</h2><div class="week" id="week"></div></div>
+      <div class="card span4" data-mod="notizen"><h2>Notizen &amp; Ideen <span class="n" id="nNote">0</span></h2><ul class="items" id="lNote"></ul></div>
+      <div class="card span4" data-mod="wetter"><h2>Wetter <span id="wxCity" style="text-transform:none;letter-spacing:0"></span></h2><div id="wx"><div class="empty">Ort in den Einstellungen eintragen.</div></div></div>
+    </div>
+  </section>
+
+  <!-- ============ HANDY ============ -->
+  <section id="v-phone" class="hidden">
+    <div class="phone">
+      <div class="card center">
+        <button class="bigmic" id="phoneMic" aria-label="Sprechen">🎙️</button>
+        <div class="hint" id="micHint">Tippen und sprechen, z. B. „Termin Freitag 14 Uhr Baustelle Schmidt“</div>
+        <textarea class="say" id="phoneInput" placeholder="…oder hier tippen"></textarea>
+        <div class="chips" style="margin-top:10px">
+          <button class="chip" data-pre="Erinnere mich ">⏰ Erinnerung</button>
+          <button class="chip" data-pre="Termin ">📅 Termin</button>
+          <button class="chip" data-pre="Aufgabe ">✅ Aufgabe</button>
+          <button class="chip" data-pre="Notiz ">📝 Notiz</button>
+        </div>
+        <div style="margin-top:12px"><button class="btn pri" id="phoneGo" style="width:100%">Prüfen &amp; senden</button></div>
+        <div id="phonePv" style="text-align:left"></div>
+      </div>
+      <div class="card"><h2>Als Nächstes <span class="n" id="nPhoneNext">0</span></h2><ul class="items" id="lPhoneNext"></ul></div>
+      <div class="card"><h2>Aufgaben <span class="n" id="nPhoneTask">0</span></h2><ul class="items" id="lPhoneTask"></ul></div>
+      <div class="card"><h2>Notizen <span class="n" id="nPhoneNote">0</span></h2><ul class="items" id="lPhoneNote"></ul></div>
+    </div>
+  </section>
+
+  <!-- ============ EINSTELLUNGEN ============ -->
+  <section id="v-set" class="hidden">
+    <div class="set">
+      <div class="card">
+        <h2>Persönlich</h2>
+        <label class="f"><span>Dein Name (für die Begrüßung)</span><input type="text" id="sName" placeholder="z. B. Lars"></label>
+        <label class="f"><span>Name des Assistenten</span><input type="text" id="sBot" placeholder="z. B. Jarvis"></label>
+        <label class="f"><span>Dieses Gerät ist …</span>
+          <select id="sRole"><option value="pc">der Büro-PC (Hauptgerät, speichert alles)</option><option value="phone">mein Handy (Fernbedienung)</option></select></label>
+        <label class="f"><span>Aussehen</span>
+          <select id="sTheme"><option value="dark">Dunkel (Cockpit)</option><option value="light">Hell</option><option value="auto">Wie das System</option></select></label>
+      </div>
+
+      <div class="card">
+        <h2>Handy koppeln</h2>
+        <div id="pairPc">
+          <p class="muted">Auf dem PC einen Kopplungscode erzeugen, dann mit dem Handy den QR-Code scannen oder den Link öffnen. Alles wird <b>Ende-zu-Ende verschlüsselt</b> über den freien Dienst <i>ntfy</i> übertragen, der Code bleibt auf deinen Geräten.</p>
+          <div class="heroBtns"><button class="btn pri" id="btnNewCode">Neuen Code erzeugen</button><button class="btn" id="btnUnpair">Entkoppeln</button></div>
+          <div id="pairOut" class="hidden" style="margin-top:12px">
+            <div class="code" id="pairCode"></div>
+            <div id="qr"></div>
+            <p class="muted center">Oder diesen Link aufs Handy schicken:<br><a id="pairLink" href="#" style="color:var(--accent);overflow-wrap:anywhere"></a></p>
+          </div>
+        </div>
+        <hr>
+        <label class="f"><span>Code eingeben (auf dem Handy, falls kein QR-Code)</span><input type="text" id="sCode" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters"></label>
+        <button class="btn" id="btnSaveCode">Code übernehmen</button>
+        <hr>
+        <label class="tg"><input type="checkbox" id="sPush"> Erinnerungen zusätzlich als Push aufs Handy (über die kostenlose ntfy-App)</label>
+        <p class="muted" id="pushHelp">Dafür die App „ntfy“ installieren und dieses Thema abonnieren: <b id="pushTopic">–</b>. Hinweis: Push-Texte sind nicht verschlüsselt. Termine bis 3 Tage im Voraus werden vom Server pünktlich zugestellt, auch wenn der PC aus ist.</p>
+        <details><summary class="muted">Erweitert</summary>
+          <label class="f" style="margin-top:8px"><span>ntfy-Server (Standard: https://ntfy.sh, eigener Server möglich)</span><input type="url" id="sServer" placeholder="https://ntfy.sh"></label>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>Dashboard</h2>
+        <label class="tg"><input type="checkbox" id="sSpeak"> Erinnerungen am PC laut vorlesen</label>
+        <label class="tg"><input type="checkbox" id="sSound"> Signalton bei Erinnerungen</label>
+        <label class="tg"><input type="checkbox" id="sWake"> Bildschirm nicht abschalten, solange das Dashboard offen ist</label>
+        <label class="f"><span>Tagesüberblick automatisch vorlesen um (leer = aus)</span><input type="time" id="sBriefAt"></label>
+        <label class="f"><span>Ort fürs Wetter</span><input type="text" id="sCity" placeholder="z. B. Köln"></label>
+        <button class="btn small" id="btnNotif">Desktop-Benachrichtigungen erlauben</button>
+      </div>
+
+      <div class="card">
+        <h2>Bausteine</h2>
+        <p class="muted">Anzeigen oder ausblenden. Weitere Bausteine lassen sich nach und nach dazubauen.</p>
+        <div class="mods" id="mods"></div>
+      </div>
+
+      <div class="card">
+        <h2>Daten</h2>
+        <p class="muted">Alles liegt nur auf diesem Gerät im Browser. Ab und zu eine Sicherung speichern.</p>
+        <div class="heroBtns"><button class="btn" id="btnExport">Sicherung speichern</button><label class="btn">Sicherung laden<input type="file" id="fImport" accept="application/json" class="hidden"></label></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="alarm hidden" id="alarm"><div class="box">
+  <div class="k" id="alarmKind">Erinnerung</div>
+  <div class="m" id="alarmText"></div>
+  <div class="b">
+    <button class="btn pri" data-a="done">Erledigt</button>
+    <button class="btn" data-a="10">+10 Min</button>
+    <button class="btn" data-a="60">+1 Std</button>
+    <button class="btn" data-a="tom">Morgen 9:00</button>
+  </div>
+</div></div>
+<div class="toast hidden" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+<script>
+'use strict';
+/* =========================================================
+   Büro-Cockpit – Dashboard (PC) + Fernbedienung (Handy)
+   ========================================================= */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const TYPES={reminder:'Erinnerung',event:'Termin',task:'Aufgabe',note:'Notiz'};
+const ICON={reminder:'⏰',event:'📅',task:'✅',note:'📝'};
+
+/* ---------- settings & state ---------- */
+const DEF_SET={name:'',bot:'',role:null,theme:'dark',code:'',server:'https://ntfy.sh',push:false,speak:true,sound:true,wake:false,briefAt:'',city:'',geo:null,
+  mods:{heute:true,erinnerungen:true,aufgaben:true,woche:true,notizen:true,wetter:true}};
+let S=Object.assign({},DEF_SET,LS.get('bc.settings',{})); S.mods=Object.assign({},DEF_SET.mods,S.mods||{});
+let items=LS.get('bc.items',[]);           // master list (PC) or mirror (Handy)
+let sent=LS.get('bc.sent',[]);             // Handy: what was sent and its status
+const saveSet=()=>LS.set('bc.settings',S);
+const saveItems=()=>{LS.set('bc.items',items);render();if(isPC())scheduleSnap();};
+const isPC=()=>(S.role||guessRole())==='pc';
+function guessRole(){return matchMedia('(max-width:760px)').matches||/Android|iPhone|iPad/i.test(navigator.userAgent)?'phone':'pc'}
+
+/* ---------- dates ---------- */
+const WD=['sonntag','montag','dienstag','mittwoch','donnerstag','freitag','samstag'];
+const WDS=['So','Mo','Di','Mi','Do','Fr','Sa'];
+const MON=['januar','februar','märz','april','mai','juni','juli','august','september','oktober','november','dezember'];
+const startOfDay=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const sameDay=(a,b)=>startOfDay(a).getTime()===startOfDay(b).getTime();
+function fmtWhen(it,short){
+  if(!it.at)return '';
+  const d=new Date(it.at),now=new Date();
+  let day;
+  if(sameDay(d,now))day='heute';else if(sameDay(d,addDays(now,1)))day='morgen';else if(sameDay(d,addDays(now,-1)))day='gestern';
+  else day=WDS[d.getDay()]+' '+d.getDate()+'.'+(d.getMonth()+1)+'.';
+  return it.allDay?day:(day+(short?' ':', ')+pad(d.getHours())+':'+pad(d.getMinutes()));
+}
+
+/* ---------- German natural-language parser ---------- */
+const NUMW={ein:1,eine:1,einer:1,einem:1,einen:1,zwei:2,drei:3,vier:4,fünf:5,sechs:6,sieben:7,acht:8,neun:9,zehn:10,elf:11,zwölf:12,fünfzehn:15,zwanzig:20,dreißig:30};
+function parseCommand(raw,now=new Date()){
+  let s=' '+String(raw).replace(/\s+/g,' ').trim()+' ';
+  const lo=()=>s.toLowerCase();
+  const cut=re=>{const m=s.match(re);if(m){s=s.slice(0,m.index)+' '+s.slice(m.index+m[0].length);}return m;};
+  let type=null;
+  if(/\b(erinner\w*|wecke? mich|reminder)\b/i.test(s))type='reminder';
+  else if(/\b(termin\w*)\b/i.test(s))type='event';
+  else if(/\b(aufgabe\w*|todo|to-do)\b/i.test(s))type='task';
+  else if(/\b(notiz\w*|notier\w*|merk dir|merke dir|idee)\b/i.test(s))type='note';
+  else if(/\b(meeting|besprechung|treffen|arzttermin|baustellentermin)\b/i.test(s))type='event';
+
+  let date=null,h=null,mi=0,daypart=null,rel=false;
+  // relative: in 10 Minuten / in einer halben Stunde / in 2 Stunden / in 3 Tagen
+  let m=cut(/\bin (einer )?halben stunde\b/i);
+  if(m){date=new Date(now.getTime()+30*60000);rel=true;}
+  if(!m){m=cut(/\bin (\d+|[a-zäöüß]+) (minuten?|min|stunden?|std|tagen?|wochen?)\b/i);
+    if(m){const n=/^\d+$/.test(m[1])?+m[1]:NUMW[m[1].toLowerCase()];
+      if(n){const u=m[2].toLowerCase();
+        if(u.startsWith('min')){date=new Date(now.getTime()+n*60000);rel=true;}
+        else if(u.startsWith('st')){date=new Date(now.getTime()+n*3600000);rel=true;}
+        else if(u.startsWith('tag')){date=addDays(startOfDay(now),n);}
+        else {date=addDays(startOfDay(now),7*n);}
+      }}
+  }
+  // day parts
+  m=cut(/\b(heute |morgen )?(früh|morgens|vormittags?|mittags?|nachmittags?|abends?|nachts?)\b/i);
+  if(m){daypart=m[2].toLowerCase();if(m[1]){s=' '+m[1]+s;}}
+  // times (before dates so "14.30 Uhr" is not read as a date)
+  const setT=(H,M)=>{h=H;mi=M||0;};
+  if((m=cut(/\b(?:um |ab |gegen )?viertel nach (\d{1,2})\b(?: uhr)?/i)))setT(+m[1],15);
+  else if((m=cut(/\b(?:um |ab |gegen )?viertel vor (\d{1,2})\b(?: uhr)?/i)))setT(+m[1]-1,45);
+  else if((m=cut(/\b(?:um |ab |gegen )?halb (\d{1,2})\b(?: uhr)?/i)))setT(+m[1]-1,30);
+  else if((m=cut(/\b(?:um |ab |gegen )?(\d{1,2})(?:[:.](\d{2}))? ?uhr\b/i)))setT(+m[1],+(m[2]||0));
+  else if((m=cut(/\b(?:um|ab|gegen) (\d{1,2})(?:[:.](\d{2}))?\b/i)))setT(+m[1],+(m[2]||0));
+  else if((m=cut(/\b(\d{1,2}):(\d{2})\b/)))setT(+m[1],+m[2]);
+  // dates
+  if(!date){
+    if(cut(/(^|\s)übermorgen(?=[\s,.!?]|$)/i))date=addDays(startOfDay(now),2);
+    else if(cut(/\bmorgen\b/i))date=addDays(startOfDay(now),1);
+    else if(cut(/\bheute\b/i))date=startOfDay(now);
+  }
+  if(!date&&(m=cut(/\b(?:am |nächsten |nächste woche |kommenden |diesen )*(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b/i))){
+    const want=WD.indexOf(m[1].toLowerCase());let diff=(want-now.getDay()+7)%7;if(diff===0)diff=7;
+    date=addDays(startOfDay(now),diff);
+  }
+  if(!date&&(m=cut(/\b(?:am |bis |zum )?(\d{1,2})\.(\d{1,2})\.(\d{2,4})?/))){
+    let y=m[3]?+m[3]:now.getFullYear();if(y<100)y+=2000;
+    date=new Date(y,+m[2]-1,+m[1]);if(!m[3]&&date<startOfDay(now))date.setFullYear(y+1);
+  }
+  if(!date&&(m=cut(new RegExp('\\b(?:am |bis |zum )?(\\d{1,2})\\.? ('+MON.join('|')+')(?: (\\d{4}))?\\b','i')))){
+    let y=m[3]?+m[3]:now.getFullYear();date=new Date(y,MON.indexOf(m[2].toLowerCase()),+m[1]);
+    if(!m[3]&&date<startOfDay(now))date.setFullYear(y+1);
+  }
+  if(!date&&cut(/\bnächste woche\b/i))date=addDays(startOfDay(now),7-((now.getDay()+6)%7));
+
+  // day-part adjustments
+  if(h!=null){
+    if(daypart&&/nachmittag|abend|nacht/.test(daypart)&&h<12)h+=12;
+    else if(!daypart&&h>=1&&h<=6)h+=12; // "um 3" heißt im Büro meist 15 Uhr
+  }else if(daypart&&!rel){
+    h={früh:8,morgens:8,vormittag:10,vormittags:10,mittag:12,mittags:12,nachmittag:15,nachmittags:15,abend:19,abends:19,nacht:21,nachts:21}[daypart]??null;
+  }
+
+  let at=null,allDay=false;
+  if(rel){at=date.getTime();}
+  else if(date||h!=null){
+    const base=date?new Date(date):startOfDay(now);
+    if(h!=null){base.setHours(h,mi,0,0);if(!date&&base<now)base.setDate(base.getDate()+1);at=base.getTime();}
+    else{at=base.getTime();allDay=true;}
+  }
+  if(!type)type=at?'reminder':'task';
+  if(type==='reminder'&&allDay){const b=new Date(at);b.setHours(9,0,0,0);
+    if(b<now){const x=new Date(now.getTime()+60*60000);x.setSeconds(0,0);at=x.getTime();}else at=b.getTime();allDay=false;}
+  if(type==='note'){at=null;allDay=false;}
+
+  // clean the text
+  const strip=[/\b(bitte|mal|doch)\b/gi,/\b(erinnere?|erinner) mich( bitte)?( noch)?( daran)?,?/gi,/\berinnerung( an| für)?:?/gi,/\bwecke? mich\b/gi,
+    /\b(trag(e)?|leg(e)?|mach(e)?|schreib(e)?|setz(e)?)( mir)?( bitte)?( einen| eine| ein)?( neuen| neue)?\b/gi,/\b(termine?|aufgaben?|notiz(en)?|todo|to-do)( für| zu| mit)?:?/gi,
+    /\b(notiere|notier|merk dir|merke dir)( bitte)?( dass| das)?:?/gi,/\s(ein|eintragen|anlegen|hinzufügen)\s*$/i];
+  strip.forEach(re=>{s=s.replace(re,' ');});
+  s=s.replace(/\s+/g,' ').trim().replace(/^[,.:;\-–]+|[,.:;\-–]+$/g,'').trim();
+  s=s.replace(/^(an|dass|daß|zu|für|mit|wegen)\s+(?=\S)/i,'');
+  s=s.replace(/^(ich|wir)\s+/i,'').replace(/\s+(muss|müssen|soll|sollte|sollen)$/i,'').trim();
+  s=s.replace(/^[,.:;\-–]+|[,.:;\-–]+$/g,'').trim();
+  if(!s)s=TYPES[type];
+  s=s.charAt(0).toUpperCase()+s.slice(1);
+  return {type,text:s,at,allDay};
+}
+
+/* ---------- speech ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function listen(btn,onText){
+  if(!SR){toast('Spracherkennung wird hier nicht unterstützt. Tipp: das Mikrofon der Handy-Tastatur benutzen.');return;}
+  if(btn._rec){btn._rec.stop();return;}
+  const r=new SR();r.lang='de-DE';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+  let finalText='';
+  r.onresult=e=>{let t='';for(const res of e.results){t+=res[0].transcript;}finalText=t;onText(t,false);};
+  r.onerror=e=>{if(e.error==='not-allowed')toast('Mikrofon nicht erlaubt. Bitte in den Browser-Einstellungen freigeben.');else if(e.error!=='no-speech'&&e.error!=='aborted')toast('Spracherkennung: '+e.error);};
+  r.onend=()=>{btn.classList.remove('rec');btn._rec=null;if(finalText)onText(finalText,true);};
+  btn._rec=r;btn.classList.add('rec');
+  try{r.start();}catch(e){btn.classList.remove('rec');btn._rec=null;}
+}
+function speak(text){
+  if(!('speechSynthesis' in window))return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='de-DE';
+    const v=speechSynthesis.getVoices().find(v=>/^de/i.test(v.lang));if(v)u.voice=v;u.rate=1;speechSynthesis.speak(u);}catch(e){}
+}
+let actx=null;
+function unlockAudio(){if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(actx&&actx.state==='suspended')actx.resume();}
+document.addEventListener('pointerdown',unlockAudio,{once:false,passive:true});
+function chime(){
+  if(!actx)return;const t=actx.currentTime;
+  [[880,0],[1175,.18],[1568,.36]].forEach(([f,o])=>{const g=actx.createGain(),os=actx.createOscillator();os.type='sine';os.frequency.value=f;
+    g.gain.setValueAtTime(0,t+o);g.gain.linearRampToValueAtTime(.25,t+o+.02);g.gain.exponentialRampToValueAtTime(.001,t+o+.5);os.connect(g).connect(actx.destination);os.start(t+o);os.stop(t+o+.55);});
+}
+
+/* ---------- UI helpers ---------- */
+let toastT;
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.remove('hidden');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hidden'),3500);}
+function botName(){return S.bot||'Assistent'}
+
+function previewForm(host,parsed,onSave,okLabel='Speichern'){
+  const d=parsed.at?new Date(parsed.at):null;
+  const dv=d?`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`:'';
+  const tv=d&&!parsed.allDay?`${pad(d.getHours())}:${pad(d.getMinutes())}`:'';
+  host.innerHTML=`<div class="pv">
+    <div class="row">
+      <label style="flex:0 0 150px">Art<select data-k="type">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${k===parsed.type?' selected':''}>${ICON[k]} ${v}</option>`).join('')}</select></label>
+      <label style="flex:2">Text<input data-k="text" value="${esc(parsed.text)}"></label>
+    </div>
+    <div class="row">
+      <label>Datum<input type="date" data-k="date" value="${dv}"></label>
+      <label>Uhrzeit<input type="time" data-k="time" value="${tv}"></label>
+    </div>
+    <div class="heroBtns"><button class="btn pri" data-k="ok">${okLabel}</button><button class="btn" data-k="no">Verwerfen</button></div>
+  </div>`;
+  const q=k=>host.querySelector(`[data-k="${k}"]`);
+  const syncTime=()=>{const tp=q('type').value;q('date').closest('label').style.display=tp==='note'?'none':'';q('time').closest('label').style.display=tp==='note'?'none':'';};
+  q('type').onchange=syncTime;syncTime();
+  q('no').onclick=()=>{host.innerHTML='';};
+  q('ok').onclick=()=>{
+    const type=q('type').value,text=q('text').value.trim()||TYPES[type];let at=null,allDay=false;
+    if(type!=='note'&&q('date').value){const [y,mo,da]=q('date').value.split('-').map(Number);const dd=new Date(y,mo-1,da);
+      if(q('time').value){const [H,M]=q('time').value.split(':').map(Number);dd.setHours(H,M,0,0);}else{allDay=true;if(type==='reminder'){dd.setHours(9,0,0,0);allDay=false;}}
+      at=dd.getTime();}
+    else if(type==='reminder'&&q('time').value){const [H,M]=q('time').value.split(':').map(Number);const dd=new Date();dd.setHours(H,M,0,0);if(dd<new Date())dd.setDate(dd.getDate()+1);at=dd.getTime();}
+    host.innerHTML='';onSave({type,text,at,allDay});
+  };
+  q('ok').focus();
+}
+
+function newItem(p,src){return {id:uid(),type:p.type,text:p.text,at:p.at,allDay:!!p.allDay,done:false,fired:false,created:Date.now(),src}}
+
+function addLocal(p,src){
+  const it=newItem(p,src);items.push(it);saveItems();
+  if(S.push&&S.code&&isPC()&&src==='pc')pushReminder(it);
+  toast(`${ICON[it.type]} ${TYPES[it.type]} gespeichert${it.at?' · '+fmtWhen(it):''}`);
+  return it;
+}
+
+/* ---------- rendering ---------- */
+function sortByAt(a,b){return (a.at??Infinity)-(b.at??Infinity)||a.created-b.created}
+function li(it,opts={}){
+  const now=Date.now();
+  const cls=[];if(it.done)cls.push('done');
+  if(!it.done&&it.at&&it.type!=='note'){if(it.at<now&&!(it.allDay&&sameDay(it.at,now)))cls.push('over');else if(it.at-now<3600000&&!it.allDay)cls.push('due');}
+  const w=it.at?fmtWhen(it):'';
+  return `<li class="${cls.join(' ')}" data-id="${it.id}">
+    ${it.type==='note'?`<span style="width:24px;text-align:center">📝</span>`:`<button class="chk" data-act="toggle" aria-label="erledigt"></button>`}
+    <div class="t">${esc(it.text)}${w?`<div class="w">${opts.tag?ICON[it.type]+' ':''}${esc(w)}</div>`:''}</div>
+    ${opts.pending?'<span class="tag">wird übertragen…</span>':''}
+    ${it.type==='event'&&it.at?`<button class="ics" data-act="ics" title="In Kalender übernehmen">📥</button>`:''}
+    <button class="x" data-act="del" aria-label="löschen">×</button></li>`;
+}
+function fill(sel,arr,emptyMsg,opts){const el=$(sel);el.innerHTML=arr.length?arr.map(x=>li(x,opts)).join(''):`<li class="empty" style="background:none">${emptyMsg}</li>`;}
+function setN(sel,n){const e=$(sel);if(e)e.textContent=n;}
+
+function render(){
+  const now=new Date(),t0=startOfDay(now).getTime(),t1=addDays(startOfDay(now),1).getTime();
+  const open=items.filter(i=>!i.done);
+  const recentDone=items.filter(i=>i.done&&Date.now()-(i.doneAt||0)<12*3600000);
+  const today=items.filter(i=>i.at&&i.type!=='note'&&((i.at>=t0&&i.at<t1)||(i.at<t0&&!i.done))).sort(sortByAt);
+  const rems=open.filter(i=>i.type==='reminder').sort(sortByAt);
+  const tasks=[...open.filter(i=>i.type==='task').sort(sortByAt),...recentDone.filter(i=>i.type==='task')];
+  const notes=items.filter(i=>i.type==='note').sort((a,b)=>b.created-a.created);
+  {
+    fill('#lToday',today,'Heute steht nichts an.',{tag:true});setN('#nToday',today.filter(i=>!i.done).length);
+    fill('#lRem',rems,'Keine offenen Erinnerungen.');setN('#nRem',rems.length);
+    fill('#lTask',tasks,'Keine offenen Aufgaben.');setN('#nTask',tasks.filter(i=>!i.done).length);
+    fill('#lNote',notes.slice(0,12),'Noch keine Notizen.');setN('#nNote',notes.length);
+    renderWeek();renderHero();
+  }
+  // phone lists
+  const pend=sent.filter(x=>x.state==='sent').map(x=>Object.assign({},x.item,{_p:1}));
+  const next=[...open.filter(i=>i.at&&i.type!=='note'&&i.type!=='task'),...pend.filter(i=>i.type!=='note'&&i.type!=='task')].sort(sortByAt).slice(0,25);
+  const ptasks=[...open.filter(i=>i.type==='task'),...pend.filter(i=>i.type==='task')].sort(sortByAt);
+  const pnotes=[...pend.filter(i=>i.type==='note'),...notes].slice(0,20);
+  const L=(sel,arr,msg)=>{const el=$(sel);el.innerHTML=arr.length?arr.map(x=>li(x,{tag:true,pending:x._p})).join(''):`<li class="empty" style="background:none">${msg}</li>`;};
+  L('#lPhoneNext',next,'Nichts geplant.');setN('#nPhoneNext',next.length);
+  L('#lPhoneTask',ptasks,'Keine offenen Aufgaben.');setN('#nPhoneTask',ptasks.length);
+  L('#lPhoneNote',pnotes,'Noch keine Notizen.');setN('#nPhoneNote',pnotes.length);
+}
+function renderWeek(){
+  const now=new Date(),mon=addDays(startOfDay(now),-((now.getDay()+6)%7));
+  let h='';
+  for(let i=0;i<7;i++){const d=addDays(mon,i),e=addDays(d,1).getTime();
+    const evs=items.filter(x=>x.at&&x.at>=d.getTime()&&x.at<e&&x.type!=='note'&&!x.done).sort(sortByAt);
+    h+=`<div class="day${sameDay(d,now)?' today':''}"><b>${WDS[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.</b>${evs.map(x=>`<div class="ev ${x.type==='reminder'?'r':x.type==='task'?'k':''}">${x.allDay?'':pad(new Date(x.at).getHours())+':'+pad(new Date(x.at).getMinutes())+' '}${esc(x.text)}</div>`).join('')}</div>`;}
+  $('#week').innerHTML=h;
+}
+function greeting(){const h=new Date().getHours();return h<5?'Gute Nacht':h<11?'Guten Morgen':h<14?'Mahlzeit':h<18?'Guten Tag':'Guten Abend';}
+function renderHero(){
+  const now=new Date();
+  $('#clock').innerHTML=`${pad(now.getHours())}:${pad(now.getMinutes())}<small>${pad(now.getSeconds())}</small>`;
+  $('#dateLine').textContent=now.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  $('#greet').textContent=greeting()+(S.name?', '+S.name:'')+'.';
+  $('#summary').textContent=summaryText();
+}
+function summaryText(){
+  const now=new Date(),t1=addDays(startOfDay(now),1).getTime();
+  const left=items.filter(i=>!i.done&&i.at&&i.at>=Date.now()&&i.at<t1&&i.type!=='note');
+  const ev=left.filter(i=>i.type==='event').length,re=left.filter(i=>i.type==='reminder').length,tk=items.filter(i=>!i.done&&i.type==='task').length;
+  const parts=[];if(ev)parts.push(ev+(ev===1?' Termin':' Termine'));if(re)parts.push(re+(re===1?' Erinnerung':' Erinnerungen'));
+  return (parts.length?'Heute noch: '+parts.join(' und ')+'.':'Heute keine Termine mehr.')+(tk?` ${tk} offene ${tk===1?'Aufgabe':'Aufgaben'}.`:'');
+}
+function briefing(){
+  const now=new Date(),t1=addDays(startOfDay(now),1).getTime();
+  const left=items.filter(i=>!i.done&&i.at&&i.at>=Date.now()-60000&&i.at<t1&&i.type!=='note').sort(sortByAt);
+  let t=`${greeting()}${S.name?', '+S.name:''}. Es ist ${now.getHours()} Uhr ${now.getMinutes()||''}. `;
+  if(left.length){t+=`Heute steht noch an: `+left.map(i=>(i.allDay?'':`um ${new Date(i.at).getHours()} Uhr ${new Date(i.at).getMinutes()||''} `)+i.text).join('. ')+'. ';}
+  else t+='Heute stehen keine Termine mehr an. ';
+  const tk=items.filter(i=>!i.done&&i.type==='task');if(tk.length)t+=`Du hast ${tk.length} offene ${tk.length===1?'Aufgabe':'Aufgaben'}` +(tk.length<=3?': '+tk.map(x=>x.text).join(', '):'')+'.';
+  return t;
+}
+
+/* ---------- list actions ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const id=b.closest('li')?.dataset.id;if(!id)return;
+  const act=b.dataset.act;
+  if(act==='ics'){const it=items.find(i=>i.id===id);if(it)downloadICS(it);return;}
+  if(isPC()||!S.code){
+    const it=items.find(i=>i.id===id);if(!it)return;
+    if(act==='toggle'){it.done=!it.done;it.doneAt=Date.now();}
+    if(act==='del'){items=items.filter(i=>i.id!==id);}
+    saveItems();
+  }else{
+    const p=sent.find(x=>x.item.id===id);
+    if(p&&p.state==='sent'){if(act==='del'){sent=sent.filter(x=>x!==p);LS.set('bc.sent',sent);render();}return;}
+    const it=items.find(i=>i.id===id);if(it){if(act==='toggle'){it.done=!it.done;it.doneAt=Date.now();}if(act==='del')items=items.filter(i=>i.id!==id);LS.set('bc.items',items);render();}
+    bus.send({t:'act',op:act,itemId:id});
+  }
+});
+function downloadICS(it){
+  const d=new Date(it.at),f=x=>x.getUTCFullYear()+pad(x.getUTCMonth()+1)+pad(x.getUTCDate())+'T'+pad(x.getUTCHours())+pad(x.getUTCMinutes())+'00Z';
+  const dl=x=>x.getFullYear()+pad(x.getMonth()+1)+pad(x.getDate());
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Buero-Cockpit//DE','BEGIN:VEVENT','UID:'+it.id+'@buero-cockpit','DTSTAMP:'+f(new Date()),
+    it.allDay?'DTSTART;VALUE=DATE:'+dl(d):'DTSTART:'+f(d), it.allDay?'DTEND;VALUE=DATE:'+dl(addDays(d,1)):'DTEND:'+f(new Date(it.at+3600000)),
+    'SUMMARY:'+it.text.replace(/[,;\\]/g,m=>'\\'+m),'BEGIN:VALARM','TRIGGER:-PT15M','ACTION:DISPLAY','DESCRIPTION:'+it.text.replace(/[,;\\]/g,m=>'\\'+m),'END:VALARM','END:VEVENT','END:VCALENDAR'];
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/calendar'}));a.download='termin.ics';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+
+/* ---------- input flows ---------- */
+function handleInput(text,host,origin){
+  text=text.trim();if(!text)return;
+  const p=parseCommand(text);
+  previewForm(host,p,final=>{
+    if(origin==='phone'&&S.code&&!isPC()){
+      const it=newItem(final,'phone');
+      sent.unshift({id:uid(),item:it,state:'sent',ts:Date.now()});sent=sent.slice(0,50);LS.set('bc.sent',sent);
+      bus.send({t:'cmd',id:it.id,item:it});
+      if(S.push)pushReminder(it);
+      toast(`${ICON[it.type]} An den PC gesendet`);render();
+    }else addLocal(final,origin==='phone'?'phone':'pc');
+  },origin==='phone'&&S.code&&!isPC()?'An PC senden':'Speichern');
+}
+$('#dashGo').onclick=()=>{handleInput($('#dashInput').value,$('#dashPv'),'pc');$('#dashInput').value='';};
+$('#dashInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('#dashGo').click();});
+$('#dashMic').onclick=()=>listen($('#dashMic'),(t,fin)=>{$('#dashInput').value=t;if(fin)$('#dashGo').click();});
+$('#phoneGo').onclick=()=>{handleInput($('#phoneInput').value,$('#phonePv'),'phone');$('#phoneInput').value='';};
+$('#phoneMic').onclick=()=>listen($('#phoneMic'),(t,fin)=>{$('#phoneInput').value=t;if(fin)$('#phoneGo').click();});
+$$('.chip').forEach(c=>c.onclick=()=>{const ta=$('#phoneInput');ta.value=c.dataset.pre+ta.value.replace(/^(Erinnere mich |Termin |Aufgabe |Notiz )/,'');ta.focus();});
+$('#btnBrief').onclick=()=>{unlockAudio();speak(briefing());};
+
+/* ---------- reminders / alarm ---------- */
+let alarmQ=[],alarmCur=null;
+function checkDue(){
+  if(!isPC()&&S.code)return; // Handy mit Kopplung: der PC übernimmt (und ntfy-Push)
+  const now=Date.now();let changed=false;
+  items.forEach(it=>{if(!it.done&&!it.fired&&it.at&&!it.allDay&&(it.type==='reminder'||it.type==='event')){
+    const lead=it.type==='event'?10*60000:0;
+    if(it.at-lead<=now){it.fired=true;changed=true;if(now-it.at<6*3600000)alarmQ.push(it.id);}
+  }});
+  if(changed){LS.set('bc.items',items);render();if(isPC())scheduleSnap();}
+  if(!alarmCur&&alarmQ.length)showAlarm(alarmQ.shift());
+  // automatic briefing
+  if(S.briefAt){const d=new Date(),k=d.toDateString();const [H,M]=S.briefAt.split(':').map(Number);
+    if(d.getHours()===H&&d.getMinutes()===M&&LS.get('bc.briefDone','')!==k){LS.set('bc.briefDone',k);speak(briefing());}}
+}
+function showAlarm(id){
+  const it=items.find(i=>i.id===id);if(!it)return;alarmCur=id;
+  $('#alarmKind').textContent=it.type==='event'?'Termin '+fmtWhen(it):'Erinnerung';
+  $('#alarmText').textContent=it.text;$('#alarm').classList.remove('hidden');
+  if(S.sound)chime();
+  if(S.speak)setTimeout(()=>speak((it.type==='event'?'Gleich ist ein Termin: ':'Erinnerung: ')+it.text),S.sound?900:0);
+  if('Notification' in window&&Notification.permission==='granted'&&document.hidden){try{new Notification(it.type==='event'?'Termin':'Erinnerung',{body:it.text,icon:'icon-192.png',tag:it.id});}catch(e){}}
+}
+$('#alarm').addEventListener('click',e=>{
+  const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;
+  const it=items.find(i=>i.id===alarmCur);
+  if(it){
+    if(a==='done'){it.done=true;it.doneAt=Date.now();}
+    else{let t;if(a==='tom'){t=addDays(startOfDay(new Date()),1);t.setHours(9,0,0,0);t=t.getTime();}else t=Date.now()+(+a)*60000;
+      if(it.type==='event'){const c=newItem({type:'reminder',text:it.text,at:t},'pc');items.push(c);}else{it.at=t;it.fired=false;}}
+    saveItems();
+  }
+  $('#alarm').classList.add('hidden');alarmCur=null;
+  if(alarmQ.length)setTimeout(()=>showAlarm(alarmQ.shift()),400);
+});
+
+/* ---------- encrypted sync over ntfy ---------- */
+const enc=new TextEncoder(),dec=new TextDecoder();
+const b64=u=>btoa(String.fromCharCode(...u)),ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const bus={key:null,topic:null,es:null,me:LS.get('bc.me',null)||(()=>{const v=uid();LS.set('bc.me',v);return v})(),
+  seen:new Set(LS.get('bc.seen',[])),
+  base(){return (S.server||'https://ntfy.sh').replace(/\/+$/,'')},
+  async init(){
+    this.close();
+    if(!S.code||!window.crypto?.subtle){setSync(S.code?'err':'off',S.code?'Verschlüsselung nicht verfügbar (nur über https)':'nicht gekoppelt');return;}
+    const code=S.code.replace(/[^A-Z0-9]/gi,'').toUpperCase();
+    const baseKey=await crypto.subtle.importKey('raw',enc.encode(code),'PBKDF2',false,['deriveKey']);
+    this.key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:enc.encode('buero-cockpit-v1'),iterations:150000,hash:'SHA-256'},baseKey,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    this.topic='bc'+hex(await crypto.subtle.digest('SHA-256',enc.encode('topic|'+code))).slice(0,30);
+    $('#pushTopic').textContent=this.topic+'p';
+    this.connect();
+  },
+  connect(){
+    const since=LS.get('bc.lastMsg','')||'12h';
+    try{this.es=new EventSource(`${this.base()}/${this.topic}/sse?since=${encodeURIComponent(since)}`);}catch(e){setSync('err','Verbindung fehlgeschlagen');return;}
+    this.es.onopen=()=>{setSync('on',isPC()?'Handy gekoppelt':'mit PC verbunden');if(!isPC())this.send({t:'hello'});};
+    this.es.onerror=()=>setSync('err','Verbindung unterbrochen…');
+    this.es.onmessage=async ev=>{
+      let m;try{m=JSON.parse(ev.data);}catch(e){return;}
+      if(m.event!=='message'||!m.message)return;
+      LS.set('bc.lastMsg',m.id);
+      if(this.seen.has(m.id))return;this.seen.add(m.id);LS.set('bc.seen',[...this.seen].slice(-300));
+      const o=await this.open(m.message);if(!o||o.from===this.me)return;
+      onBusMessage(o);
+    };
+  },
+  close(){if(this.es){this.es.close();this.es=null;}},
+  async seal(obj){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},this.key,enc.encode(JSON.stringify(obj))));const all=new Uint8Array(12+ct.length);all.set(iv);all.set(ct,12);return 'BC1:'+b64(all);},
+  async open(s){if(!s.startsWith('BC1:'))return null;try{const all=ub64(s.slice(4));const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:all.slice(0,12)},this.key,all.slice(12));return JSON.parse(dec.decode(pt));}catch(e){return null;}},
+  async send(obj){
+    if(!this.key)return false;obj.from=this.me;obj.ts=Date.now();
+    try{const body=await this.seal(obj);const r=await fetch(`${this.base()}/${this.topic}`,{method:'POST',body});if(!r.ok)throw new Error(r.status);return true;}
+    catch(e){setSync('err','Senden fehlgeschlagen');toast('Senden fehlgeschlagen – Internet prüfen.');return false;}
+  }
+};
+function setSync(state,txt){const el=$('#syncState');el.className='sync '+(state==='on'?'on':state==='err'?'err':'');el.querySelector('span').textContent=txt;}
+
+function onBusMessage(o){
+  if(isPC()){
+    if(o.t==='cmd'&&o.item){
+      if(!items.some(i=>i.id===o.item.id)){const it=Object.assign(newItem(o.item,'phone'),{id:o.item.id});items.push(it);saveItems();
+        toast(`📱 Vom Handy: ${ICON[it.type]} ${it.text}`);if(S.sound)chime();}
+      bus.send({t:'ack',id:o.item.id});scheduleSnap(true);
+    }else if(o.t==='act'){
+      const it=items.find(i=>i.id===o.itemId);
+      if(it&&o.op==='toggle'){it.done=!it.done;it.doneAt=Date.now();}
+      if(o.op==='del')items=items.filter(i=>i.id!==o.itemId);
+      saveItems();
+    }else if(o.t==='hello'){scheduleSnap(true);}
+  }else{
+    if(o.t==='ack'){const p=sent.find(x=>x.item.id===o.id);if(p){p.state='ok';LS.set('bc.sent',sent);}render();}
+    else if(o.t==='snap'&&Array.isArray(o.items)){
+      if(o.ts<LS.get('bc.snapTs',0))return;LS.set('bc.snapTs',o.ts);
+      items=o.items;LS.set('bc.items',items);
+      sent.forEach(x=>{if(items.some(i=>i.id===x.item.id))x.state='ok';});LS.set('bc.sent',sent);render();
+    }
+  }
+}
+let snapT;
+function scheduleSnap(now){if(!S.code||!bus.key)return;clearTimeout(snapT);snapT=setTimeout(sendSnap,now?300:1500);}
+async function sendSnap(){
+  // compact mirror for the phone (ntfy message limit ~4 KB)
+  const cut=Date.now()-86400000;
+  let list=items.filter(i=>(!i.done||(i.doneAt||0)>cut)).map(i=>({id:i.id,type:i.type,text:i.text.slice(0,120),at:i.at,allDay:i.allDay,done:i.done,created:i.created}));
+  list.sort((a,b)=>(a.type==='note')-(b.type==='note')||sortByAt(a,b));
+  let o={t:'snap',items:list};
+  while(list.length&&(await bus.seal(Object.assign({},o,{from:bus.me,ts:Date.now()}))).length>3900){list.pop();o.items=list;}
+  bus.send(o);
+}
+async function pushReminder(it){
+  if(!it.at||it.type==='note'||it.type==='task'||it.allDay)return;
+  const when=it.type==='event'?it.at-10*60000:it.at;if(when<Date.now()-60000||when>Date.now()+3*86400000)return;
+  const topic=bus.topic+'p';const title=it.type==='event'?'Termin '+fmtWhen(it):'Erinnerung';
+  const q=new URLSearchParams({title,tags:it.type==='event'?'calendar':'alarm_clock'});if(when>Date.now()+15000)q.set('at',String(Math.floor(when/1000)));
+  try{await fetch(`${bus.base()}/${topic}?${q}`,{method:'POST',body:it.text});}catch(e){}
+}
+
+/* ---------- pairing ---------- */
+function newCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(16));let s='';r.forEach((v,i)=>{s+=A[v%A.length];if(i%4===3&&i<15)s+='-';});return s;}
+function showPair(){
+  if(!S.code){$('#pairOut').classList.add('hidden');return;}
+  $('#pairOut').classList.remove('hidden');$('#pairCode').textContent=S.code;
+  const link=location.href.split('#')[0]+'#pair='+S.code;$('#pairLink').textContent=link;$('#pairLink').href=link;
+  const q=$('#qr');q.innerHTML='';
+  if(window.QRCode){new QRCode(q,{text:link,width:200,height:200,correctLevel:QRCode.CorrectLevel.M});q.classList.remove('hidden');}else q.classList.add('hidden');
+}
+$('#btnNewCode').onclick=()=>{if(S.code&&!confirm('Neuen Code erzeugen? Das Handy muss danach neu gekoppelt werden.'))return;S.code=newCode();S.role='pc';saveSet();LS.set('bc.lastMsg','');loadSettingsUI();bus.init();showPair();};
+$('#btnUnpair').onclick=()=>{if(!S.code)return;if(!confirm('Kopplung aufheben?'))return;S.code='';saveSet();bus.close();bus.key=null;setSync('off','nicht gekoppelt');showPair();loadSettingsUI();};
+$('#btnSaveCode').onclick=()=>{const c=$('#sCode').value.trim().toUpperCase();if(c.replace(/[^A-Z0-9]/g,'').length<12){toast('Der Code ist zu kurz.');return;}
+  S.code=c;if(!S.role||S.role==='pc')S.role=guessRole();saveSet();LS.set('bc.lastMsg','');bus.init();loadSettingsUI();showPair();toast('Code übernommen.');};
+
+function handleHash(){
+  const m=location.hash.match(/pair=([A-Z0-9-]+)/i);if(!m)return;
+  history.replaceState(null,'',location.pathname+location.search);
+  S.code=m[1].toUpperCase();S.role='phone';saveSet();LS.set('bc.lastMsg','');
+  toast('📱 Handy gekoppelt!');bus.init();showView('phone');loadSettingsUI();
+}
+
+/* ---------- settings UI ---------- */
+const MODS=[
+  ['heute','Heute','Termine und Erinnerungen von heute'],['erinnerungen','Erinnerungen','Alle offenen Erinnerungen'],['aufgaben','Aufgaben','To-dos ohne festen Zeitpunkt'],
+  ['woche','Woche','Wochenübersicht Mo–So'],['notizen','Notizen & Ideen','Gedanken schnell ablegen'],['wetter','Wetter','Aktuell + 3 Tage (Open-Meteo)']];
+const SOON=[['Postfach','Neue Mails sichten, Fristen erkennen'],['Kunden & Anfragen','Offene Anfragen im Blick'],['Buchhaltung','Fehlende Belege, offene Rechnungen'],['Gespräche','Zusagen und Fristen aus Telefonaten'],['Fristen & Akten','Behördenpost mit Frist'],['Google/Outlook-Kalender','Termine direkt synchronisieren']];
+function loadSettingsUI(){
+  $('#sName').value=S.name;$('#sBot').value=S.bot;$('#sRole').value=S.role||guessRole();$('#sTheme').value=S.theme;$('#sCode').value=S.role==='phone'?S.code:'';
+  $('#sServer').value=S.server;$('#sPush').checked=S.push;$('#sSpeak').checked=S.speak;$('#sSound').checked=S.sound;$('#sWake').checked=S.wake;$('#sBriefAt').value=S.briefAt;$('#sCity').value=S.city;
+  $('#pairPc').style.display=(S.role||guessRole())==='pc'?'':'none';
+  $('#mods').innerHTML=MODS.map(([k,t,d])=>`<label class="mod"><b><input type="checkbox" data-mod="${k}"${S.mods[k]?' checked':''}> ${t}</b><small>${d}</small></label>`).join('')+
+    SOON.map(([t,d])=>`<div class="mod soon"><b>➕ ${t}</b><small>${d} – auf Wunsch</small></div>`).join('');
+  $$('#mods [data-mod]').forEach(c=>c.onchange=()=>{S.mods[c.dataset.mod]=c.checked;saveSet();applyMods();});
+  $('#brandName').textContent=S.bot?S.bot+' · Cockpit':'Büro-Cockpit';
+}
+const bind=(sel,key,fn)=>$(sel).addEventListener('change',e=>{const el=e.target;S[key]=el.type==='checkbox'?el.checked:el.value.trim();saveSet();fn&&fn();});
+bind('#sName','name',render);bind('#sBot','bot',loadSettingsUI);bind('#sRole','role',()=>{loadSettingsUI();bus.init();render();});
+bind('#sTheme','theme',applyTheme);bind('#sServer','server',()=>bus.init());bind('#sPush','push');bind('#sSpeak','speak');bind('#sSound','sound');
+bind('#sWake','wake',wake);bind('#sBriefAt','briefAt');bind('#sCity','city',()=>{S.geo=null;saveSet();loadWeather();});
+$('#btnNotif').onclick=async()=>{if(!('Notification' in window)){toast('Nicht unterstützt.');return;}const p=await Notification.requestPermission();toast(p==='granted'?'Benachrichtigungen erlaubt.':'Nicht erlaubt.');};
+$('#btnExport').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,items,settings:Object.assign({},S,{code:''})},null,1)],{type:'application/json'}));
+  a.download='cockpit-sicherung-'+new Date().toISOString().slice(0,10)+'.json';a.click();};
+$('#fImport').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.items))throw 0;
+  if(!confirm(`${d.items.length} Einträge laden? Die aktuellen Einträge werden ersetzt.`))return;items=d.items;saveItems();toast('Sicherung geladen.');}catch(err){toast('Datei nicht lesbar.');}};
+function applyTheme(){const t=S.theme==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):S.theme;document.documentElement.dataset.theme=t;
+  document.querySelector('meta[name=theme-color]').content=t==='light'?'#eef2f7':'#0d1420';}
+function applyMods(){$$('#dashGrid [data-mod]').forEach(c=>{const k=c.dataset.mod;if(k in S.mods)c.classList.toggle('hidden',!S.mods[k]);});}
+
+/* ---------- weather (Open-Meteo, no key) ---------- */
+const WMO={0:['☀️','klar'],1:['🌤️','überwiegend klar'],2:['⛅','teils bewölkt'],3:['☁️','bewölkt'],45:['🌫️','Nebel'],48:['🌫️','Reifnebel'],51:['🌦️','Niesel'],53:['🌦️','Niesel'],55:['🌦️','Niesel'],
+  61:['🌧️','Regen'],63:['🌧️','Regen'],65:['🌧️','starker Regen'],66:['🌧️','Eisregen'],67:['🌧️','Eisregen'],71:['🌨️','Schnee'],73:['🌨️','Schnee'],75:['❄️','starker Schnee'],77:['🌨️','Schneegriesel'],
+  80:['🌦️','Schauer'],81:['🌧️','Schauer'],82:['⛈️','heftige Schauer'],85:['🌨️','Schneeschauer'],86:['🌨️','Schneeschauer'],95:['⛈️','Gewitter'],96:['⛈️','Gewitter'],99:['⛈️','Gewitter']};
+async function loadWeather(){
+  if(!S.city||!S.mods.wetter){$('#wxCity').textContent='';return;}
+  try{
+    if(!S.geo){const g=await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=de&name='+encodeURIComponent(S.city))).json();
+      if(!g.results?.length){$('#wx').innerHTML='<div class="empty">Ort nicht gefunden.</div>';return;}const r=g.results[0];S.geo={lat:r.latitude,lon:r.longitude,name:r.name};saveSet();}
+    const w=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${S.geo.lat}&longitude=${S.geo.lon}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4`)).json();
+    const c=WMO[w.current.weather_code]||['🌡️',''];
+    $('#wxCity').textContent='· '+S.geo.name;
+    $('#wx').innerHTML=`<div class="wx"><div class="big">${c[0]}</div><div><div class="tmp">${Math.round(w.current.temperature_2m)}°</div><div class="w" style="color:var(--muted)">${c[1]}</div></div></div>
+      <div class="days">${w.daily.time.slice(1).map((d,i)=>`<span>${WDS[new Date(d).getDay()]} ${(WMO[w.daily.weather_code[i+1]]||['🌡️'])[0]} ${Math.round(w.daily.temperature_2m_max[i+1])}°/${Math.round(w.daily.temperature_2m_min[i+1])}°</span>`).join('')}</div>`;
+  }catch(e){$('#wx').innerHTML='<div class="empty">Wetter gerade nicht erreichbar.</div>';}
+}
+
+/* ---------- views ---------- */
+let wl=null;
+async function wake(){try{if(S.wake&&isPC()&&'wakeLock' in navigator&&!wl&&document.visibilityState==='visible'){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null);}else if(!S.wake&&wl){wl.release();wl=null;}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){wake();checkDue();}});
+function showView(v){['dash','phone','set'].forEach(k=>$('#v-'+k).classList.toggle('hidden',k!==v));$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));LS.set('bc.view',v);render();if(v==='set')showPair();}
+$$('.tabs button').forEach(b=>b.onclick=()=>showView(b.dataset.view));
+
+/* ---------- start ---------- */
+applyTheme();loadSettingsUI();applyMods();
+showView(LS.get('bc.view',null)||(guessRole()==='phone'?'phone':'dash'));
+handleHash();window.addEventListener('hashchange',handleHash);
+bus.init();
+setInterval(()=>{if(!$('#v-dash').classList.contains('hidden'))renderHero();},1000);
+setInterval(checkDue,10000);setTimeout(checkDue,1500);
+setInterval(()=>{render();},60000);
+setInterval(loadWeather,30*60000);loadWeather();wake();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.__cockpit={parseCommand,bus,get items(){return items}};
+</script>
+</body>
+</html>
